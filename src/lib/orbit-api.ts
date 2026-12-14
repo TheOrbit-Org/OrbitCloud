@@ -132,6 +132,7 @@ export interface Workload {
 export interface AuthUser {
   id?: string;
   username: string;
+  email?: string;
   role?: string;
 }
 
@@ -140,6 +141,23 @@ export interface AuthStatusResponse {
   authMode: "local" | "central";
   needsSetup: boolean;
   publicHostWarning: boolean;
+  centralAuthIssuer?: string;
+  oidcClientId?: string;
+  oidcLoginUrl?: string;
+  oidcLogoutUrl?: string;
+}
+
+export interface CentralTransactionInfo {
+  client_id: string;
+  client_name: string;
+  scopes: string[];
+  providers: Array<{
+    provider: "google" | "github";
+    label: string;
+    enabled: boolean;
+    start_url: string;
+  }>;
+  expires_in_seconds: number;
 }
 
 export interface AuthSessionResponse {
@@ -242,14 +260,6 @@ export interface CloudflareTunnelLogEntry {
   line?: string;
   message?: string;
 }
-
-export const UPLOAD_CAPS = {
-  maxCompressedBytes: 100 * 1024 * 1024, // 100 MB
-  maxUncompressedBytes: 250 * 1024 * 1024, // 250 MB
-  maxSingleFileBytes: 50 * 1024 * 1024, // 50 MB
-  maxFiles: 5000,
-  maxDepth: 20,
-} as const;
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -490,6 +500,128 @@ export function getErrorMessage(err: unknown): string {
   return "An unexpected error occurred.";
 }
 
+async function centralAuthRequest<T>(
+  issuer: string,
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const base = issuer.replace(/\/+$/, "");
+  const headers = new Headers(init?.headers);
+  headers.set("Content-Type", "application/json");
+  const response = await fetch(`${base}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+  const text = await response.text();
+  let parsed: Record<string, unknown> | null = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!response.ok) {
+    const msg =
+      (parsed && typeof parsed.message === "string" && parsed.message) ||
+      (parsed && typeof parsed.detail === "string" && parsed.detail) ||
+      `Central Auth error (${response.status}).`;
+    throw new Error(msg);
+  }
+  return (parsed ?? {}) as T;
+}
+
+export const centralAuthApi = {
+  describeTransaction: (issuer: string, tx: string) =>
+    centralAuthRequest<CentralTransactionInfo>(
+      issuer,
+      `/api/v1/auth/transactions/${encodeURIComponent(tx)}`
+    ),
+
+  transactionLogin: (
+    issuer: string,
+    body: { tx: string; email: string; password: string }
+  ) =>
+    centralAuthRequest<{
+      authenticated: boolean;
+      continue_url: string;
+      expires_in_seconds: number;
+    }>(issuer, "/api/v1/auth/transactions/login", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  register: (
+    issuer: string,
+    body: {
+      email: string;
+      password: string;
+      display_name?: string;
+      tx?: string;
+    }
+  ) =>
+    centralAuthRequest<{ message: string }>(issuer, "/api/v1/account/register", {
+      method: "POST",
+      body: JSON.stringify({
+        ...body,
+        client_id: "orbit-cloud",
+      }),
+    }),
+
+  resendVerification: (issuer: string, email: string, tx?: string) =>
+    centralAuthRequest<{ message: string }>(
+      issuer,
+      "/api/v1/account/verify-email/resend",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          tx: tx || undefined,
+          client_id: "orbit-cloud",
+        }),
+      }
+    ),
+
+  verifyEmail: (issuer: string, token: string) =>
+    centralAuthRequest<{ message: string }>(
+      issuer,
+      "/api/v1/account/verify-email",
+      {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }
+    ),
+
+  requestPasswordReset: (issuer: string, email: string, tx?: string) =>
+    centralAuthRequest<{ message: string }>(
+      issuer,
+      "/api/v1/account/password-reset/request",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          tx: tx || undefined,
+          client_id: "orbit-cloud",
+        }),
+      }
+    ),
+
+  confirmPasswordReset: (
+    issuer: string,
+    token: string,
+    newPassword: string
+  ) =>
+    centralAuthRequest<{ message: string }>(
+      issuer,
+      "/api/v1/account/password-reset/confirm",
+      {
+        method: "POST",
+        body: JSON.stringify({ token, new_password: newPassword }),
+      }
+    ),
+};
+
 export const orbitApi = {
   auth: {
     status: (signal?: AbortSignal) =>
@@ -579,7 +711,7 @@ export const orbitApi = {
           method: "POST",
           body: formData,
           signal: opts?.signal,
-          timeoutMs: opts?.wait ? 300_000 : 120_000,
+          timeoutMs: opts?.wait ? 900_000 : 600_000,
         }
       );
     },

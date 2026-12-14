@@ -16,9 +16,10 @@ import { useRouter, usePathname } from "next/navigation";
 
 export function Header() {
   const toggleSidebar = useUIStore((state) => state.toggleSidebar);
-  const { user, clearSession } = useAuthStore();
+  const { user, authStatus, clearSession } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
+  const isCentral = authStatus?.authMode === "central";
 
   const handleLogout = async () => {
     try {
@@ -27,8 +28,13 @@ export function Header() {
       // ignore
     } finally {
       clearSession();
-      router.replace("/login");
+      router.replace(isCentral ? "/login?sso=none" : "/login");
     }
+  };
+
+  const handleCentralLogout = () => {
+    clearSession();
+    window.location.href = authStatus?.oidcLogoutUrl || "/api/v1/auth/oidc/logout";
   };
 
   const currentSection =
@@ -74,10 +80,14 @@ export function Header() {
             <div className="flex items-center justify-start gap-2 p-2">
               <div className="flex flex-col space-y-1 leading-none">
                 <p className="font-medium text-sm text-foreground">
-                  {user?.username || "Not signed in"}
+                  {user?.email || user?.username || "Not signed in"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {user ? "Local Mode Session" : "Unauthenticated"}
+                  {user
+                    ? isCentral
+                      ? "Central SSO Session"
+                      : "Local Mode Session"
+                    : "Unauthenticated"}
                 </p>
               </div>
             </div>
@@ -89,6 +99,15 @@ export function Header() {
               <LogOut className="mr-2 h-4 w-4" />
               <span>Log out</span>
             </DropdownMenuItem>
+            {isCentral && (
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer"
+                onClick={handleCentralLogout}
+              >
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Sign out everywhere</span>
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -31,9 +31,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (phase === "UNAUTHENTICATED") {
-      router.replace("/login");
+      if (authStatus?.authMode === "central") {
+        window.location.href = authStatus.oidcLoginUrl || "/api/v1/auth/oidc/login";
+      } else {
+        router.replace("/login");
+      }
     }
-  }, [phase, router]);
+  }, [phase, router, authStatus]);
 
   if (phase === "LOADING" || phase === "UNAUTHENTICATED") {
     return (
@@ -76,9 +80,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const browserPublic =
     typeof window !== "undefined" &&
     isPublicBrowserHostname(window.location.hostname);
-  const showPublicWarning = Boolean(
-    authStatus?.publicHostWarning || browserPublic
-  );
+  const showPublicWarning =
+    authStatus?.authMode !== "central" &&
+    Boolean(authStatus?.publicHostWarning || browserPublic);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

@@ -82,6 +82,12 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) to access the Orbit Cloud Dashboard.
 
+### 3. Central Auth SSO Integration (`ORBIT_AUTH_MODE=central`)
+When `Cloudbackend-Orbit--main` runs with `ORBIT_AUTH_MODE=central`:
+- `/login`, `/register`, `/verify-email`, `/forgot-password`, and `/reset-password` keep Orbit Cloud's own UI while signing in via Orbit Central Auth's transaction & OIDC PKCE APIs (`GET /api/v1/auth/oidc/login`, `GET /api/v1/auth/oidc/callback`, `GET /api/v1/auth/oidc/logout`).
+- Sessions are stored exclusively in same-origin `HttpOnly` cookies (`orbit_session`, plus `orbit_csrf` for CSRF headers) rather than browser storage or URLs.
+- **Rollout / Rollback:** Switching `ORBIT_AUTH_MODE=local` in `Cloudbackend-Orbit--main/.env` restores local-only node authentication without modifying frontend code.
+
 ---
 
 ## 🛠️ The Orbit CLI (`orbit.js`)
