@@ -1,6 +1,6 @@
 # Orbit Cloud — Frontend Control Plane
 
-> **Turn any device into your own personal cloud server.**  
+> **Turn any device—from a personal laptop or phone to a dedicated production server—into your own cloud platform.**  
 > Maintained by **[TheOrbit (`theorbit-org`)](https://github.com/theorbit-org)**.
 
 ---
@@ -8,18 +8,18 @@
 ## Release Notice
 
 This repository currently contains **only the Frontend Control Plane** for **Orbit Cloud**.  
-The full platform—including the backend orchestration engine, local runtime daemon, and cross-platform device installers/applications—is under active development and will be released in upcoming milestones.
+The full platform—including the backend orchestration engine, local runtime daemon, and cross-platform installers/applications for both personal devices and production servers—is under active development and will be released in upcoming milestones.
 
 ---
 
 ## Vision
 
-**Orbit Cloud** is a self-hostable mini-PaaS built around a simple premise: **turn any device you own into a real, publicly reachable server** without requiring a public IP, router port forwarding, or third-party cloud VMs.
+**Orbit Cloud** is a self-hostable Platform-as-a-Service (PaaS) built to scale from **any everyday device** all the way to **professional, production-grade servers**—without mandatory third-party cloud lock-in, manual reverse-proxy setup, or router port forwarding.
 
-Across **Windows, macOS, Linux, Android, and iOS**, Orbit Cloud is designed to let individuals and teams:
-1. **Self-host from anywhere** — spin up a personal server using the repository or the upcoming **Orbit Cloud** native/desktop application.
-2. **Deploy effortlessly** — build and run applications directly from a GitHub repository or a local project folder.
-3. **Publish securely** — attach custom domains over outbound tunnels (such as Cloudflare Tunnel) while keeping the administrative control plane strictly local or on a private LAN.
+Whether you are deploying on **professional bare-metal servers, VPS/cloud instances, homelab racks (Linux/Docker)** or turning **personal devices (Windows, macOS, Linux, Android, iOS)** into servers, Orbit Cloud is designed to let individuals, startups, and engineering teams:
+1. **Self-host on any hardware** — bootstrap a single node or production server directly from the repository or via the upcoming **Orbit Cloud** native application/CLI.
+2. **Deploy effortlessly** — build and run containerized workloads directly from a GitHub repository or a local project folder.
+3. **Publish securely** — expose services on custom domains over encrypted outbound tunnels (such as Cloudflare Tunnel) or direct ingress while keeping the administrative control plane strictly isolated to localhost or a private LAN/VPN.
 
 ---
 
@@ -36,7 +36,7 @@ At this stage, **only the Next.js Control Plane UI** is published here:
 - **Custom Domain Attach (`/domains`, `/compute/[workloadId]/domains`):** End-to-end DNS, tunnel, and HTTPS probe timeline (`PENDING -> DNS_OK -> TUNNEL_CONNECTED -> LIVE`) with manual re-probe support.
 
 ### Planned for Future Releases
-- **Full Backend & Device Server Suite:** Cross-platform server setup via repository or standalone application for Windows, macOS, Linux, Android, and iOS.
+- **Full Backend, Server Runtime & Multi-Device Suite:** Production server setup (Linux/Docker bare-metal & VPS) alongside cross-platform installers/applications for Windows, macOS, Linux, Android, and iOS.
 - **Upcoming Control Plane Modules** (currently marked *Not available yet* in the UI until their backend APIs ship): Projects, Project-scoped Secrets, Cloud Storage, API Keys, Host/Container Monitoring, Settings, and Scheduler.
 
 ---
