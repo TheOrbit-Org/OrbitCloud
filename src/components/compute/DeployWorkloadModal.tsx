@@ -18,7 +18,6 @@ import {
   getErrorMessage,
   isPublicBrowserHostname,
   orbitApi,
-  UPLOAD_CAPS,
   type UploadZipResponse,
 } from "@/lib/orbit-api";
 import {
@@ -91,6 +90,8 @@ export function DeployWorkloadModal({
   const [branch, setBranch] = React.useState("main");
 
   const [preparedZip, setPreparedZip] = React.useState<PreparedFolderZip | null>(null);
+  const [selectedFileList, setSelectedFileList] = React.useState<FileList | null>(null);
+  const [excludeBuildArtifacts, setExcludeBuildArtifacts] = React.useState(true);
   const [selectedZipFile, setSelectedZipFile] = React.useState<File | null>(null);
   const [isZipping, setIsZipping] = React.useState(false);
 
@@ -116,6 +117,8 @@ export function DeployWorkloadModal({
     setGitUrl("");
     setBranch("main");
     setPreparedZip(null);
+    setSelectedFileList(null);
+    setExcludeBuildArtifacts(true);
     setSelectedZipFile(null);
     setIsZipping(false);
     setContainerPort("");
@@ -134,25 +137,35 @@ export function DeployWorkloadModal({
     onOpenChange(nextOpen);
   };
 
+  const zipFolderFiles = React.useCallback(
+    async (files: FileList, excludeArtifacts: boolean) => {
+      setError(null);
+      setPreparedZip(null);
+      setIsZipping(true);
+      try {
+        const prepared = await buildZipFromFolderFiles(files, {
+          excludeBuildArtifacts: excludeArtifacts,
+        });
+        setPreparedZip(prepared);
+        if (!name) {
+          const base = prepared.archiveName.replace(/\.zip$/i, "");
+          const sanitized = base.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40);
+          if (NAME_REGEX.test(sanitized)) setName(sanitized);
+        }
+      } catch (err) {
+        setError(getErrorMessage(err));
+      } finally {
+        setIsZipping(false);
+      }
+    },
+    [name]
+  );
+
   const handleFolderChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    setError(null);
-    setPreparedZip(null);
-    setIsZipping(true);
-    try {
-      const prepared = await buildZipFromFolderFiles(files);
-      setPreparedZip(prepared);
-      if (!name) {
-        const base = prepared.archiveName.replace(/\.zip$/i, "");
-        const sanitized = base.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40);
-        if (NAME_REGEX.test(sanitized)) setName(sanitized);
-      }
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setIsZipping(false);
-    }
+    setSelectedFileList(files);
+    await zipFolderFiles(files, excludeBuildArtifacts);
   };
 
   const handleZipFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -485,7 +498,7 @@ export function DeployWorkloadModal({
             )}
 
             {sourceType === "folder" && (
-              <div className="space-y-2 rounded-lg border border-white/10 bg-black/40 p-3">
+              <div className="space-y-2.5 rounded-lg border border-white/10 bg-black/40 p-3">
                 <input
                   ref={folderInputRef}
                   type="file"
@@ -499,10 +512,7 @@ export function DeployWorkloadModal({
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-xs text-muted-foreground">
-                    Max {UPLOAD_CAPS.maxFiles} files,{" "}
-                    {formatBytes(UPLOAD_CAPS.maxUncompressedBytes)} uncompressed,{" "}
-                    {formatBytes(UPLOAD_CAPS.maxCompressedBytes)} zipped, depth{" "}
-                    {UPLOAD_CAPS.maxDepth}.
+                    No frontend file or size limit.
                   </div>
                   <Button
                     type="button"
@@ -521,12 +531,35 @@ export function DeployWorkloadModal({
                     )}
                   </Button>
                 </div>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={excludeBuildArtifacts}
+                    disabled={isZipping || isSubmitting}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setExcludeBuildArtifacts(next);
+                      if (selectedFileList) {
+                        void zipFolderFiles(selectedFileList, next);
+                      }
+                    }}
+                    className="rounded border-white/20"
+                  />
+                  <span>
+                    Exclude <code className="text-foreground">node_modules</code>,{" "}
+                    <code className="text-foreground">.git</code>,{" "}
+                    <code className="text-foreground">.next</code>,{" "}
+                    <code className="text-foreground">dist</code> (recommended for container builds)
+                  </span>
+                </label>
                 {preparedZip && (
                   <div className="text-xs font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded p-2">
                     Prepared {preparedZip.archiveName}: {preparedZip.clientFileCount} files,{" "}
                     {preparedZip.clientFolderCount} folders,{" "}
                     {formatBytes(preparedZip.uncompressedBytes)} raw →{" "}
                     {formatBytes(preparedZip.compressedBytes)} zipped
+                    {preparedZip.excludedCount > 0 &&
+                      ` (${preparedZip.excludedCount} build/git files excluded)`}
                   </div>
                 )}
               </div>
@@ -543,7 +576,7 @@ export function DeployWorkloadModal({
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-xs text-muted-foreground">
-                    Max {formatBytes(UPLOAD_CAPS.maxCompressedBytes)} compressed .zip.
+                    No frontend archive size limit (.zip).
                   </div>
                   <Button
                     type="button"

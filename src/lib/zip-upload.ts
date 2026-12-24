@@ -1,14 +1,16 @@
 import { zip, type Zippable } from "fflate";
-import { UPLOAD_CAPS } from "./orbit-api";
 
 export interface PreparedFolderZip {
   blob: Blob;
   archiveName: string;
   clientFileCount: number;
   clientFolderCount: number;
+  excludedCount: number;
   uncompressedBytes: number;
   compressedBytes: number;
 }
+
+const EXCLUDED_DIRS = new Set(["node_modules", ".git", ".next", "dist", "out"]);
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
@@ -32,18 +34,15 @@ function normalizeRelativePath(rawPath: string): string {
 }
 
 export async function buildZipFromFolderFiles(
-  fileList: FileList
+  fileList: FileList,
+  options?: { excludeBuildArtifacts?: boolean }
 ): Promise<PreparedFolderZip> {
   const files = Array.from(fileList);
   if (files.length === 0) {
     throw new Error("No files found in the selected folder.");
   }
-  if (files.length > UPLOAD_CAPS.maxFiles) {
-    throw new Error(
-      `Selected folder contains ${files.length} files, exceeding the ${UPLOAD_CAPS.maxFiles} file limit.`
-    );
-  }
 
+  const excludeArtifacts = options?.excludeBuildArtifacts ?? false;
   const rawPaths = files.map((file) =>
     normalizeRelativePath(file.webkitRelativePath || file.name)
   );
@@ -58,6 +57,7 @@ export async function buildZipFromFolderFiles(
   const entries: Zippable = {};
   const folderSet = new Set<string>();
   let uncompressedBytes = 0;
+  let excludedCount = 0;
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
@@ -67,23 +67,16 @@ export async function buildZipFromFolderFiles(
 
     const segments = relPath.split("/").filter(Boolean);
     if (segments.length === 0) continue;
-    if (segments.length > UPLOAD_CAPS.maxDepth) {
-      throw new Error(
-        `Path "${relPath}" exceeds maximum folder depth (${UPLOAD_CAPS.maxDepth}).`
-      );
-    }
-    if (file.size > UPLOAD_CAPS.maxSingleFileBytes) {
-      throw new Error(
-        `File "${relPath}" (${formatBytes(file.size)}) exceeds the ${formatBytes(UPLOAD_CAPS.maxSingleFileBytes)} single-file limit.`
-      );
+
+    if (
+      excludeArtifacts &&
+      segments.slice(0, -1).some((seg) => EXCLUDED_DIRS.has(seg))
+    ) {
+      excludedCount += 1;
+      continue;
     }
 
     uncompressedBytes += file.size;
-    if (uncompressedBytes > UPLOAD_CAPS.maxUncompressedBytes) {
-      throw new Error(
-        `Total uncompressed size exceeds the ${formatBytes(UPLOAD_CAPS.maxUncompressedBytes)} limit.`
-      );
-    }
 
     for (let d = 1; d < segments.length; d++) {
       folderSet.add(segments.slice(0, d).join("/"));
@@ -93,18 +86,19 @@ export async function buildZipFromFolderFiles(
     entries[relPath] = buffer;
   }
 
+  const clientFileCount = Object.keys(entries).length;
+  if (clientFileCount === 0) {
+    throw new Error(
+      "All files were excluded. Uncheck build-artifact exclusion or choose a folder with source files."
+    );
+  }
+
   const zippedBytes = await new Promise<Uint8Array>((resolve, reject) => {
     zip(entries, { level: 6 }, (err, data) => {
       if (err) reject(err);
       else resolve(data);
     });
   });
-
-  if (zippedBytes.byteLength > UPLOAD_CAPS.maxCompressedBytes) {
-    throw new Error(
-      `Compressed archive (${formatBytes(zippedBytes.byteLength)}) exceeds the ${formatBytes(UPLOAD_CAPS.maxCompressedBytes)} upload limit.`
-    );
-  }
 
   const copy = new Uint8Array(zippedBytes.byteLength);
   copy.set(zippedBytes);
@@ -113,8 +107,9 @@ export async function buildZipFromFolderFiles(
   return {
     blob,
     archiveName: `${rootName}.zip`,
-    clientFileCount: Object.keys(entries).length,
+    clientFileCount,
     clientFolderCount: folderSet.size,
+    excludedCount,
     uncompressedBytes,
     compressedBytes: blob.size,
   };
@@ -126,10 +121,5 @@ export function validateExistingZipFile(file: File): void {
   }
   if (file.size === 0) {
     throw new Error("Selected .zip file is empty.");
-  }
-  if (file.size > UPLOAD_CAPS.maxCompressedBytes) {
-    throw new Error(
-      `Archive (${formatBytes(file.size)}) exceeds the ${formatBytes(UPLOAD_CAPS.maxCompressedBytes)} upload limit.`
-    );
   }
 }
