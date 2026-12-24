@@ -1,119 +1,97 @@
-# Orbit Cloud Platform 🌌
+# Orbit Cloud — Frontend Control Plane
 
-![Orbit Cloud Platform](https://via.placeholder.com/1200x300?text=Orbit+Cloud+Platform)
-
-## 🚀 Overview
-
-**Orbit Cloud** is a unified, self-hostable platform designed to be the ultimate solution for managing cloud storage, workloads, and network routing. Built as an internal product, it paves the way for the future of robust self-hosting.
-
-Rather than being a simple application, Orbit Cloud is a complete **Platform-as-a-Service (PaaS)** ecosystem. It consists of a high-performance **Data & Orchestration Plane** (Backend) and a sleek, intuitive **Control Plane** (Frontend UI). Together, they provide a seamless, full-stack cloud management experience.
-
-## ✨ Core Platform Capabilities
-
-### 1. 🏗️ Project VPCs & Workload Orchestration
-Orbit Cloud isolates workloads into "Projects" (VPCs). Each project acts as its own secure environment where users can manage dedicated routing, deployments, and storage. The core engine acts as a powerful CI/CD orchestrator, managing containers, builds, and workload execution.
-
-### 2. 🗄️ Cloud Storage Management
-A fully-fledged file management system backing up your data.
-- **Files & Folders**: Organize, store, and share your digital assets with support for large file uploads.
-- **Sharing & Search**: Generate sharing links and perform full-text searches across user data.
-- **Storage Adapters**: Pluggable adapters to scale storage according to your hardware (S3, Local, etc.).
-
-### 3. 🌐 Dynamic Ingress & Routing
-Orbit Cloud provides a robust Provider Registry to easily swap ingress providers.
-- **Dynamic Proxy**: A highly advanced internal `http-proxy` intercepts requests. When you navigate to `<slug>.orbit.local`, the server seamlessly proxies traffic directly to the internal port of that running workload.
-- Supports external providers like **Tailscale**, **Cloudflare**, and **Local** network routing.
-
-### 4. 📊 Platform Monitoring & Security
-Built-in metrics track the heartbeat of your system. Monitor CPU, Memory, Disk Storage, and user activity from the UI. Features robust JWT-based authentication, user roles, API key management, and security audit logging.
-
-### 5. 🛡️ Integrated Backups
-Never lose your configuration or data. The platform supports automated and manual full system backups and database snapshots via the CLI and UI.
+> **Turn any device into your own personal cloud server.**  
+> Maintained by **[TheOrbit (`theorbit-org`)](https://github.com/theorbit-org)**.
 
 ---
 
-## 🧩 The Architecture
+## Release Notice
 
-Orbit Cloud operates through a highly modular architecture designed for high-throughput and low latency:
-
-- **The Control Plane (UI)**: Built with **Next.js 16**, **React 19**, and **Tailwind CSS v4**. It utilizes `shadcn/ui` for premium aesthetics and `Zustand` for state management. This is the visual dashboard where you command the platform.
-- **The Gateway (`core/gateway.js`)**: The heart of the platform powered by **Node.js** and **Fastify**. It builds the dynamic proxy, loads legacy fallback routes, and mounts API endpoints.
-- **Pluggable Microservices**: Capabilities are divided into isolated services (e.g., `compute`, `deployments`, `ingress`, `storage`) located in the `services/` directory. They are dynamically discovered at startup and communicate via a central event bus (`core/event-bus.js`).
-- **Zero-Dependency Database**: To align with true self-hosting, the platform relies on a lightweight, file-based **SQLite** database (`orbit.db`), eliminating the need to configure external database servers like PostgreSQL.
+This repository currently contains **only the Frontend Control Plane** for **Orbit Cloud**.  
+The full platform—including the backend orchestration engine, local runtime daemon, and cross-platform device installers/applications—is under active development and will be released in upcoming milestones.
 
 ---
 
-## 💻 Getting Started
+## Vision
 
-To run the full Orbit Cloud platform locally, you will need to start both the Core Engine and the Control Plane.
+**Orbit Cloud** is a self-hostable mini-PaaS built around a simple premise: **turn any device you own into a real, publicly reachable server** without requiring a public IP, router port forwarding, or third-party cloud VMs.
+
+Across **Windows, macOS, Linux, Android, and iOS**, Orbit Cloud is designed to let individuals and teams:
+1. **Self-host from anywhere** — spin up a personal server using the repository or the upcoming **Orbit Cloud** native/desktop application.
+2. **Deploy effortlessly** — build and run applications directly from a GitHub repository or a local project folder.
+3. **Publish securely** — attach custom domains over outbound tunnels (such as Cloudflare Tunnel) while keeping the administrative control plane strictly local or on a private LAN.
+
+---
+
+## Current Release Scope (Frontend Only)
+
+At this stage, **only the Next.js Control Plane UI** is published here:
+
+### Available in This Release
+- **Authentication & Session Security:** Local-node setup/login and Central Auth SSO integration backed by same-origin `HttpOnly; SameSite=Strict` cookies (`orbit_session`), `x-csrf-token` validation, rate-limit lockout countdowns, and Next.js `proxy.ts` Content Security Policy (`frame-ancestors 'none'`).
+- **Cloudflare & Tunnel Management (`/networking`):** Write-only API token verification (never stored in browser storage), account/zone selection, tunnel creation, real-time tunnel status, and plain-text `cloudflared` supervisor logs.
+- **Workload Deploy & Live Inspection (`/compute`, `/compute/[workloadId]`):**
+  - Deploy from a public `https://` GitHub repository or a browser-packaged local folder / `.zip` archive (`fflate`).
+  - Live container lifecycle status (`BUILDING`, `STARTING`, `RUNNING`, `FAILED`, `STOPPED`), `localProbe` health verification before enabling **Open local**, live SSE build/runtime log streaming (rendered strictly as plain text), write-only encrypted environment variables, and consequence confirmation dialogs.
+- **Custom Domain Attach (`/domains`, `/compute/[workloadId]/domains`):** End-to-end DNS, tunnel, and HTTPS probe timeline (`PENDING -> DNS_OK -> TUNNEL_CONNECTED -> LIVE`) with manual re-probe support.
+
+### Planned for Future Releases
+- **Full Backend & Device Server Suite:** Cross-platform server setup via repository or standalone application for Windows, macOS, Linux, Android, and iOS.
+- **Upcoming Control Plane Modules** (currently marked *Not available yet* in the UI until their backend APIs ship): Projects, Project-scoped Secrets, Cloud Storage, API Keys, Host/Container Monitoring, Settings, and Scheduler.
+
+---
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router + `proxy.ts`)
+- **UI & State:** React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack React Query, Zustand
+- **Packaging:** `fflate` (client-side folder archiving)
+
+---
+
+## Getting Started (Frontend Development)
+
+> **Note:** Because this repository currently ships only the frontend, a running Orbit Cloud Backend instance (default `http://127.0.0.1:3001`) is required for `/api/v1/*` requests to succeed.
 
 ### Prerequisites
-- **Node.js** (v20+)
-- **npm** or **yarn**
+- **Node.js** `20.9+`
+- **npm**
 
-### 1. Start the Core Engine (Backend)
-Navigate to the backend directory (`Cloudbackend-Orbit--main`):
-
+### Setup & Run
 ```bash
-cd Cloudbackend-Orbit--main
+# 1. Clone the repository
+git clone https://github.com/theorbit-org/OrbitCloud.git
+cd OrbitCloud
 
-# Install dependencies
+# 2. Install dependencies
 npm install
 
-# Initialize the platform (Creates SQLite DB, Storage Dirs, and .env)
-node orbit.js init
+# 3. Configure environment variables
+cp .env.example .env.local
+# Update ORBIT_BACKEND_URL in .env.local if your backend runs on a non-default URL
 
-# Start the server (Gateway, Proxy, and API)
+# 4. Start the development server
 npm run dev
 ```
 
-### 2. Start the Control Plane (Frontend)
-Open a new terminal and navigate to the frontend directory (`CloudOrbit-Frontend`):
+Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)** (or `http://localhost:3000`) in your browser.
 
-```bash
-cd CloudOrbit-Frontend
-
-# Install dependencies
-npm install
-
-# Start the UI dashboard
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) to access the Orbit Cloud Dashboard.
-
-### 3. Central Auth SSO Integration (`ORBIT_AUTH_MODE=central`)
-When `Cloudbackend-Orbit--main` runs with `ORBIT_AUTH_MODE=central`:
-- `/login`, `/register`, `/verify-email`, `/forgot-password`, and `/reset-password` keep Orbit Cloud's own UI while signing in via Orbit Central Auth's transaction & OIDC PKCE APIs (`GET /api/v1/auth/oidc/login`, `GET /api/v1/auth/oidc/callback`, `GET /api/v1/auth/oidc/logout`).
-- Sessions are stored exclusively in same-origin `HttpOnly` cookies (`orbit_session`, plus `orbit_csrf` for CSRF headers) rather than browser storage or URLs.
-- **Rollout / Rollback:** Switching `ORBIT_AUTH_MODE=local` in `Cloudbackend-Orbit--main/.env` restores local-only node authentication without modifying frontend code.
+### Available Scripts
+- `npm run dev` — Start the Next.js development server on port `3000`.
+- `npm run build` — Build the production Next.js bundle (`npx next build --webpack` is also supported).
+- `npm run lint` — Run ESLint checks.
 
 ---
 
-## 🛠️ The Orbit CLI (`orbit.js`)
+## Security Architecture
 
-Orbit Cloud comes with a powerful CLI tool built directly into the core engine to help you manage the platform from the terminal.
-
-```bash
-# Initialize the platform
-node orbit.js init
-
-# Create a new Project VPC
-node orbit.js project create "My Project"
-
-# List all projects
-node orbit.js project list
-
-# Check platform status and metrics
-node orbit.js status
-
-# Create a database backup
-node orbit.js backup create --type database
-```
+- Zero auth tokens, API keys, or Cloudflare credentials are stored in `localStorage` or `sessionStorage`.
+- All state-changing requests require `x-csrf-token` paired with `HttpOnly` session cookies.
+- Container and tunnel logs are rendered strictly as plain text (no `dangerouslySetInnerHTML`).
+- Content Security Policy (`frame-ancestors 'none'`, per-request script nonces, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`) is enforced via `src/proxy.ts`.
 
 ---
 
-## 🤝 Contributing & Development
-Orbit Cloud is designed with a **Pluggable Architecture**. Services are automatically discovered and registered on startup. 
-- **Adding new capabilities**: Create a new modular service in the backend's `services/` folder and build its corresponding UI component in the frontend's `src/components/` directory.
-- Ensure you follow the established design system (Tailwind + shadcn/ui) for any visual additions to maintain the platform's premium aesthetic.
+## License
+
+Licensed under the **Apache License, Version 2.0**. See [LICENSE](./LICENSE) for full terms and conditions.

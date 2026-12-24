@@ -84,14 +84,16 @@ export default function CloudflareAndTunnelPage() {
   const zones: CloudflareZone[] =
     zonesQuery.data?.zones || zonesQuery.data?.data || [];
 
-  React.useEffect(() => {
-    const currentAcc =
-      statusQuery.data?.accountId || statusQuery.data?.selectedAccount?.id;
-    const currentZone =
-      statusQuery.data?.zoneId || statusQuery.data?.selectedZone?.id;
-    if (currentAcc && !selectedAccountId) setSelectedAccountId(currentAcc);
-    if (currentZone && !selectedZoneId) setSelectedZoneId(currentZone);
-  }, [statusQuery.data, selectedAccountId, selectedZoneId]);
+  const effectiveAccountId =
+    selectedAccountId ||
+    statusQuery.data?.accountId ||
+    statusQuery.data?.selectedAccount?.id ||
+    "";
+  const effectiveZoneId =
+    selectedZoneId ||
+    statusQuery.data?.zoneId ||
+    statusQuery.data?.selectedZone?.id ||
+    "";
 
   const connectMutation = useMutation({
     mutationFn: (token: string) => orbitApi.cloudflare.connect(token),
@@ -162,7 +164,7 @@ export default function CloudflareAndTunnelPage() {
   const handleSelect = (e: React.FormEvent) => {
     e.preventDefault();
     setSelectNotice(null);
-    if (!selectedAccountId || !selectedZoneId) {
+    if (!effectiveAccountId || !effectiveZoneId) {
       setSelectNotice({
         type: "error",
         text: "Select both an account and a DNS zone.",
@@ -170,8 +172,8 @@ export default function CloudflareAndTunnelPage() {
       return;
     }
     selectMutation.mutate({
-      accountId: selectedAccountId,
-      zoneId: selectedZoneId,
+      accountId: effectiveAccountId,
+      zoneId: effectiveZoneId,
     });
   };
 
@@ -347,7 +349,7 @@ export default function CloudflareAndTunnelPage() {
                   <Label htmlFor="cf-account">Cloudflare Account</Label>
                   <select
                     id="cf-account"
-                    value={selectedAccountId}
+                    value={effectiveAccountId}
                     onChange={(e) => setSelectedAccountId(e.target.value)}
                     className="w-full h-10 rounded-md bg-black/50 border border-white/10 px-3 text-sm text-foreground"
                   >
@@ -364,7 +366,7 @@ export default function CloudflareAndTunnelPage() {
                   <Label htmlFor="cf-zone">DNS Zone</Label>
                   <select
                     id="cf-zone"
-                    value={selectedZoneId}
+                    value={effectiveZoneId}
                     onChange={(e) => setSelectedZoneId(e.target.value)}
                     className="w-full h-10 rounded-md bg-black/50 border border-white/10 px-3 text-sm text-foreground"
                   >

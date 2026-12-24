@@ -61,10 +61,15 @@ function ParticleField() {
 
   const positions = useMemo(() => {
     const pos = new Float32Array(count * 3);
+    let seed = 1337;
+    const nextRand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 20;
-      pos[i * 3 + 1] = (Math.random() - 0.5) * 20;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+      pos[i * 3] = (nextRand() - 0.5) * 20;
+      pos[i * 3 + 1] = (nextRand() - 0.5) * 20;
+      pos[i * 3 + 2] = (nextRand() - 0.5) * 20;
     }
     return pos;
   }, []);

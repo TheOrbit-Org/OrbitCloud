@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   experimental: {
-    proxyClientMaxBodySize: "105mb",
+    proxyClientMaxBodySize: "2gb",
   },
   async rewrites() {
     return [

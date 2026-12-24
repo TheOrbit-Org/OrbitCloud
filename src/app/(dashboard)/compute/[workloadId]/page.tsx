@@ -141,8 +141,6 @@ export default function WorkloadDetailPage() {
   React.useEffect(() => {
     if (!workloadId) return;
 
-    setStreamStatus("connecting");
-    setStreamError(null);
     const url = orbitApi.workloads.getLogsStreamUrl(workloadId);
     const source = new EventSource(url, { withCredentials: true });
 
@@ -655,7 +653,11 @@ export default function WorkloadDetailPage() {
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setStreamEpoch((n) => n + 1)}
+              onClick={() => {
+                setStreamStatus("connecting");
+                setStreamError(null);
+                setStreamEpoch((n) => n + 1);
+              }}
               className="h-8 text-xs"
             >
               Reconnect

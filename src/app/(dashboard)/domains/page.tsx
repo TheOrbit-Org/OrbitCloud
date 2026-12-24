@@ -44,13 +44,12 @@ export default function DomainsPage() {
     refetchInterval: 5000,
   });
 
-  const workloads = workloadsQuery.data?.workloads ?? [];
+  const workloads = React.useMemo(
+    () => workloadsQuery.data?.workloads ?? [],
+    [workloadsQuery.data]
+  );
 
-  React.useEffect(() => {
-    if (workloads.length > 0 && !workloadId) {
-      setWorkloadId(workloads[0].id);
-    }
-  }, [workloads, workloadId]);
+  const effectiveWorkloadId = workloadId || workloads[0]?.id || "";
 
   const allDomains: Array<{
     workloadId: string;
@@ -89,7 +88,7 @@ export default function DomainsPage() {
   const handleAttach = (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
-    if (!workloadId) {
+    if (!effectiveWorkloadId) {
       setNotice({ type: "error", text: "Select a workload first." });
       return;
     }
@@ -101,7 +100,7 @@ export default function DomainsPage() {
       });
       return;
     }
-    attachMutation.mutate({ workloadId, hostname: normalized });
+    attachMutation.mutate({ workloadId: effectiveWorkloadId, hostname: normalized });
   };
 
   const handleProbe = async (domainId: string) => {
@@ -150,7 +149,7 @@ export default function DomainsPage() {
         <CardContent className="space-y-3">
           <form onSubmit={handleAttach} className="flex flex-col sm:flex-row gap-2">
             <select
-              value={workloadId}
+              value={effectiveWorkloadId}
               onChange={(e) => setWorkloadId(e.target.value)}
               disabled={workloads.length === 0 || attachMutation.isPending}
               className="h-10 rounded-md bg-black/50 border border-white/10 px-3 text-sm text-foreground sm:w-56"
